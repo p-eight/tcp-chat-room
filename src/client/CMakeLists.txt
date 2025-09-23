@@ -22,10 +22,10 @@ target_link_libraries(client PRIVATE common)
 # Link platform-specific libraries
 target_link_libraries(client PRIVATE ${PLATFORM_LIBS})
 
-# Set target properties
+# Set target properties (remove debug postfix)
 set_target_properties(client PROPERTIES
     OUTPUT_NAME "client"
-    DEBUG_POSTFIX "_d"
+    DEBUG_POSTFIX ""
 )
 
 # Include directories (if client has its own headers)
@@ -45,4 +45,3 @@ set_property(TARGET client PROPERTY FOLDER "Executables")
 
 message(STATUS "Client executable configured:")
 message(STATUS "  Sources: ${CLIENT_SOURCES}")
-message(STATUS "  Output: ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/client${CMAKE_EXECUTABLE_SUFFIX}")
