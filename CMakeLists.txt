@@ -1,10 +1,19 @@
 # Root CMakeLists.txt for Client-Server Project
 cmake_minimum_required(VERSION 3.16)
 
+# vcpkg integration (should be set before project())
+if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+        CACHE STRING "")
+    message(STATUS "Using vcpkg toolchain: ${CMAKE_TOOLCHAIN_FILE}")
+elseif(DEFINED CMAKE_TOOLCHAIN_FILE)
+    message(STATUS "Using custom toolchain: ${CMAKE_TOOLCHAIN_FILE}")
+endif()
+
 # Project definition
 project(ClientServerProject 
     VERSION 1.0.0
-    DESCRIPTION "Cross-platform Client-Server Application"
+    DESCRIPTION "Cross-platform Chatroom Application"
     LANGUAGES CXX
 )
 
@@ -46,16 +55,18 @@ if(CMAKE_BUILD_TYPE)
     set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib/${ARCH_DIR}/${CMAKE_BUILD_TYPE})
 endif()
 
+# Find required packages from vcpkg
+find_package(fmt CONFIG REQUIRED)
+find_package(spdlog CONFIG REQUIRED)
+
 # Compiler-specific options
 if(MSVC)
     # Visual Studio compiler options
-    add_compile_options(/W4)
+    add_compile_options(/W4 /utf-8)
     
     # For multi-config generators, use generator expressions
     add_compile_options("$<$<CONFIG:Debug>:/Od;/Zi;/RTC1>")
     add_compile_options("$<$<CONFIG:Release>:/O2;/DNDEBUG>")
-    add_compile_options("$<$<CONFIG:RelWithDebInfo>:/O2;/Zi;/DNDEBUG>")
-    add_compile_options("$<$<CONFIG:MinSizeRel>:/Os;/DNDEBUG>")
     
     # Add DEBUG definition for debug builds
     add_compile_definitions("$<$<CONFIG:Debug>:DEBUG>")
@@ -92,6 +103,7 @@ message(STATUS "Architecture: ${ARCH_DIR}")
 message(STATUS "C++ standard: ${CMAKE_CXX_STANDARD}")
 message(STATUS "Compiler: ${CMAKE_CXX_COMPILER_ID}")
 message(STATUS "Platform libraries: ${PLATFORM_LIBS}")
+message(STATUS "vcpkg integration: ${CMAKE_TOOLCHAIN_FILE}")
 if(CMAKE_CONFIGURATION_TYPES)
     message(STATUS "Output directory: ${CMAKE_BINARY_DIR}/bin/${ARCH_DIR}/<CONFIG>")
 else()

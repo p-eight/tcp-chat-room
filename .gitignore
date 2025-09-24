@@ -2,7 +2,8 @@
 build/
 cmake-build-*/
 
-
+# vcpkg installed packages (should not be committed)
+vcpkg_installed/
 
 # CMake cache and files
 CMakeCache.txt

@@ -1,8 +1,11 @@
 #include <iostream>
+#include "spdlogger.hpp"
 
 int main(int argc, char *argv[])
 {
-    std::cout << "Hello, World! >> Server here" << std::endl;
-    std::cout <<"[" << argc << "] -> " << argv[0] << std::endl;
-    return 0;
+    std::shared_ptr<ILogger> logger = std::make_shared<spdlogger>();
+
+    logger->info("Hello, World! >> Server here");
+    logger->info("Logger initialized successfully");
+    logger->info("[{}] -> [{}]", argc, argv[0]);
 }
