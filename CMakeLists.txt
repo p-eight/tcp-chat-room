@@ -22,6 +22,18 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Windows-specific definitions (must be set early)
+if(WIN32)
+    # Define Windows version for Asio and other libraries
+    # 0x0601 = Windows 7, 0x0A00 = Windows 10
+    add_compile_definitions(
+        _WIN32_WINNT=0x0A00  # Windows 10
+        WIN32_LEAN_AND_MEAN  # Exclude rarely-used stuff from Windows headers
+        NOMINMAX             # Prevent Windows.h from defining min/max macros
+    )
+    message(STATUS "Windows version definitions added: _WIN32_WINNT=0x0A00")
+endif()
+
 # Set default build type for single-config generators
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the type of build." FORCE)
@@ -127,4 +139,4 @@ set(CPACK_PACKAGE_VENDOR "Your Company")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
 
-include(CPack)
+include(CPack) 
