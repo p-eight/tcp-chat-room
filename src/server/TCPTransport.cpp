@@ -81,7 +81,7 @@ void TCPTransport::stop_server()
         return; // Already stopped
     }
     
-    m_logger->info(_FNC_LOG_ "Stopping server...", __FUNCTION__);
+    m_logger->info(_FNC_LOG_ "Stopping server...");
     
     // Close all sessions first
     {
@@ -96,7 +96,7 @@ void TCPTransport::stop_server()
     std::error_code ec;
     m_acceptor.close(ec);
     if (ec) {
-        m_logger->error(_FNC_LOG_ "Error closing acceptor: {}", __FUNCTION__, ec.message());
+        m_logger->error(_FNC_LOG_ "Error closing acceptor: {}", ec.message());
     }
     
     // CRITICAL: Destroy work guard to allow io_context.run() to exit
@@ -118,7 +118,7 @@ void TCPTransport::stop_server()
     // Wake up any threads waiting on receive()
     m_sessions_cv.notify_all();
     
-    m_logger->info(_FNC_LOG_ "Server stopped", __FUNCTION__);
+    m_logger->info(_FNC_LOG_ "Server stopped");
 }
 
 asio::awaitable<void> TCPTransport::accept_connections()
@@ -208,29 +208,99 @@ void TCPTransport::on_client_connected(std::shared_ptr<TCPSession> session) {
     add_session(session);
     
     std::string endpoint = session->get_remote_endpoint();
-    m_logger->info(_FNC_LOG_ "Client {} connected", __FUNCTION__, endpoint);
+    m_logger->info(_FNC_LOG_ "Client {} connected", endpoint);
 }
 
 void TCPTransport::on_client_disconnected(std::shared_ptr<TCPSession> session) {
     std::string endpoint = session->get_remote_endpoint();
     remove_session(session);
     
-    m_logger->info(_FNC_LOG_ "Client {} disconnected", __FUNCTION__, endpoint);
+    m_logger->info(_FNC_LOG_ "Client {} disconnected", endpoint);
 }
 
-void TCPTransport::on_message_received(const std::vector<uint8_t>& message, std::shared_ptr<TCPSession> from_session) {
+void TCPTransport::on_raw_data_received(const std::vector<uint8_t>& message, std::shared_ptr<TCPSession> from_session) {
     // Add message to queue for receive() method
     {
         std::lock_guard<std::mutex> lock(m_messages_mutex);
-        m_received_messages.push(message);
+        //m_received_messages.push(message);
     }
-    m_messages_cv.notify_one();
+    //m_messages_cv.notify_one();
     
     // Log received message
-    std::string msg_str(message.begin(), message.end());
-    std::string endpoint = from_session->get_remote_endpoint();
-    m_logger->info(_FNC_LOG_ "Message received from {}: {}", __FUNCTION__, endpoint, msg_str);
-    
+    std::string endpoint = from_session->get_remote_endpoint();    
     // Echo message back to all clients (broadcast)
-    //broadcast_to_all(message);
+    broadcast_to_all(message);
+}
+
+void TCPTransport::broadcast_to_all(const std::vector<uint8_t>& data) {
+    std::lock_guard<std::mutex> lock(m_sessions_mutex);
+    
+    if (m_sessions.empty()) {
+        m_logger->debug(_FNC_LOG_ "No clients to broadcast to");
+        return;
+    }
+    
+    m_logger->info(_FNC_LOG_ "Broadcasting {} bytes to {} clients", data.size(), m_sessions.size());
+    
+    // Send to all connected sessions
+    for (auto& session : m_sessions) {
+        if (session->is_connected()) {
+            // Send asynchronously (fire and forget)
+            asio::co_spawn(
+                m_io_context,
+                session->write_raw_data(data),
+                [this, session](std::exception_ptr e) {
+                    if (e) {
+                        try {
+                            std::rethrow_exception(e);
+                        }
+                        catch (const std::exception& ex) {
+                            m_logger->error(_FNC_LOG_ "Broadcast send error to {}: {}", session->get_remote_endpoint(), ex.what());
+                        }
+                    }
+                }
+            );
+        }
+    }
+}
+
+
+void TCPTransport::broadcast_session_message(const std::vector<uint8_t>& data, std::shared_ptr<TCPSession> session)
+{
+    std::lock_guard<std::mutex> lock(m_sessions_mutex);
+    
+    if (m_sessions.empty()) {
+        m_logger->debug(_FNC_LOG_ "No clients to broadcast to");
+        return;
+    }
+    
+    m_logger->info(_FNC_LOG_ "Broadcasting {} bytes to {} clients", 
+                  __FUNCTION__, data.size(), m_sessions.size());
+    
+    // Send to all connected sessions
+    for (auto& session_ : m_sessions) {
+        if (session == session_)
+        {
+            continue;
+        }
+        
+        if (session_->is_connected()) {
+            // Send asynchronously (fire and forget)
+            asio::co_spawn(
+                m_io_context,
+                session_->write_raw_data(data),
+                [this, session_](std::exception_ptr e) {
+                    if (e) {
+                        try {
+                            std::rethrow_exception(e);
+                        }
+                        catch (const std::exception& ex) {
+                            m_logger->error(_FNC_LOG_ "Broadcast send error to {}: {}", 
+                                         __FUNCTION__, session_->get_remote_endpoint(), ex.what());
+                        }
+                    }
+                }
+            );
+        }
+    }
 }

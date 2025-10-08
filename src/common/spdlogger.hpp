@@ -27,7 +27,7 @@ public:
         spdlog::set_default_logger(logger);
         spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$]\t%v");
         spdlog::flush_every(std::chrono::milliseconds(500)); // Flush every second
-        spdlog::set_level(spdlog::level::info);
+        spdlog::set_level(spdlog::level::trace);
     };
 
     void log(LogLevel level, const std::string& message) override

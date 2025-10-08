@@ -3,7 +3,7 @@
 #include <iostream>
 #include <format>
 
-#define _FNC_LOG_ "[{}] "
+#define _FNC_LOG_ "[" __FUNCTION__ "] "
 
 // ============================================================================
 // TCPSession Implementation
@@ -13,12 +13,13 @@ TCPSession::TCPSession(asio::ip::tcp::socket socket,
                        std::shared_ptr<ILogger> logger, 
                        std::weak_ptr<TCPTransport> transport)
     : m_socket(std::move(socket)), m_logger(logger), m_transport(transport) {
-    m_logger->info(_FNC_LOG_ "Session created for {}", __FUNCTION__, get_remote_endpoint());
+    m_logger->info(_FNC_LOG_ "Session created for {}", get_remote_endpoint());
 }
 
 TCPSession::~TCPSession() {
     close();
-    m_logger->info(_FNC_LOG_ "Session destroyed for {}", __FUNCTION__, get_remote_endpoint());
+    m_self_keeper.reset();  // Release self-reference
+    m_logger->info(_FNC_LOG_ "Session destroyed for {}", get_remote_endpoint());
 }
 
 std::shared_ptr<TCPTransport> TCPSession::get_server() const {
@@ -28,13 +29,14 @@ std::shared_ptr<TCPTransport> TCPSession::get_server() const {
 asio::awaitable<void> TCPSession::start() {
     try {
         auto self = shared_from_this();
-        m_logger->info(_FNC_LOG_ "Client session starting for {}", __FUNCTION__, get_remote_endpoint());
+        m_self_keeper = self;  // Keep session alive during async operations
+        m_logger->info(_FNC_LOG_ "Client session starting for {}", get_remote_endpoint());
         
         // Safely notify server about new connection
         if (auto server = get_server()) {
             server->on_client_connected(self);
         } else {
-            m_logger->error(_FNC_LOG_ "Server no longer exists, closing session", __FUNCTION__);
+            m_logger->error(_FNC_LOG_ "Server no longer exists, closing session");
             co_return;
         }
         
@@ -49,23 +51,22 @@ asio::awaitable<void> TCPSession::start() {
             }
             
             // Read message from client
-            auto message = co_await read_message();
+            auto raw_data = co_await read_available_data();
             
-            if (message.empty()) {
-                m_logger->info(_FNC_LOG_ "Client {} disconnected", __FUNCTION__, get_remote_endpoint());
+            if (raw_data.empty()) {
+                m_logger->info(_FNC_LOG_ "Client {} disconnected", get_remote_endpoint());
                 break;
             }
             
             // Safely notify server about received message
-            server->on_message_received(message, self);
+            server->on_raw_data_received(raw_data, self);
             
             // Log received message
-            std::string msg_str(message.begin(), message.end());
-            m_logger->info(_FNC_LOG_ "Received from {}: {}", __FUNCTION__, get_remote_endpoint(), msg_str);
+            m_logger->info(_FNC_LOG_ "Received from {} raw data of {} bytes", get_remote_endpoint(), raw_data.size());
         }
     }
     catch (const std::exception& e) {
-        m_logger->error(_FNC_LOG_ "Session error for {}: {}", __FUNCTION__, get_remote_endpoint(), e.what());
+        m_logger->error(_FNC_LOG_ "Session error for {}: {}", get_remote_endpoint(), e.what());
     }
     
     // Cleanup
@@ -77,94 +78,47 @@ asio::awaitable<void> TCPSession::start() {
     }
 }
 
-asio::awaitable<std::vector<uint8_t>> TCPSession::read_message() {
-    try {
-        // Read message length first (4 bytes, network byte order)
-        std::array<uint8_t, 4> length_buffer;
-        auto bytes_read = co_await asio::async_read(
-            m_socket,
-            asio::buffer(length_buffer),
+asio::awaitable<std::vector<uint8_t>> TCPSession::read_available_data() {
+    try 
+    {
+        auto bytes_read = co_await m_socket.async_read_some(
+            asio::buffer(m_raw_buffer),
             asio::use_awaitable
         );
-        
-        if (bytes_read != 4) {
+
+        if (bytes_read == 0)
+        {
             co_return std::vector<uint8_t>{};
         }
-        
-        // Convert length from network byte order (big-endian)
-        uint32_t message_length = 
-            (static_cast<uint32_t>(length_buffer[0]) << 24) |
-            (static_cast<uint32_t>(length_buffer[1]) << 16) |
-            (static_cast<uint32_t>(length_buffer[2]) << 8) |
-            static_cast<uint32_t>(length_buffer[3]);
-        
-        // Validate message length (prevent memory attacks)
-        if (message_length == 0 || message_length > 65536) { // Max 64KB
-            m_logger->error(_FNC_LOG_ "Invalid message length: {}", __FUNCTION__, message_length);
-            co_return std::vector<uint8_t>{};
-        }
-        
-        // Read the actual message payload
-        std::vector<uint8_t> message(message_length);
-        bytes_read = co_await asio::async_read(
-            m_socket,
-            asio::buffer(message),
-            asio::use_awaitable
-        );
-        
-        if (bytes_read != message_length) {
-            m_logger->error(_FNC_LOG_ "Incomplete message read. Expected: {}, Got: {}", 
-                          __FUNCTION__, message_length, bytes_read);
-            co_return std::vector<uint8_t>{};
-        }
-        
-        co_return message;
+
+        std::vector<uint8_t> result(m_raw_buffer.begin(), m_raw_buffer.begin() + bytes_read);
+
+        m_logger->debug(_FNC_LOG_ "Read {} raw bytes from {}", bytes_read, get_remote_endpoint());
+
+        co_return result;
     }
     catch (const std::exception& e) {
-        m_logger->error(_FNC_LOG_ "Read error for {}: {}", __FUNCTION__, get_remote_endpoint(), e.what());
+        m_logger->error(_FNC_LOG_ "Read error for {}: {}", get_remote_endpoint(), e.what());
         co_return std::vector<uint8_t>{};
     }
 }
 
-asio::awaitable<void> TCPSession::write_message(const std::vector<uint8_t>& data) {
+asio::awaitable<void> TCPSession::write_raw_data(const std::vector<uint8_t>& data) {
     try {
-        // Send message length first (4 bytes, network byte order)
-        uint32_t length = static_cast<uint32_t>(data.size());
-        std::array<uint8_t, 4> length_buffer = {
-            static_cast<uint8_t>((length >> 24) & 0xFF),
-            static_cast<uint8_t>((length >> 16) & 0xFF),
-            static_cast<uint8_t>((length >> 8) & 0xFF),
-            static_cast<uint8_t>(length & 0xFF)
-        };
+        if (data.empty()) {
+            co_return;
+        }
+
+        std::vector<uint8_t> data_copy = data;
+        // Write raw data as-is (no protocol framing)
+        co_await asio::async_write(m_socket, asio::buffer(data_copy), asio::use_awaitable);
         
-        // Write length header
-        co_await asio::async_write(
-            m_socket,
-            asio::buffer(length_buffer),
-            asio::use_awaitable
-        );
-        
-        // Write the actual message payload
-        co_await asio::async_write(
-            m_socket,
-            asio::buffer(data),
-            asio::use_awaitable
-        );
-        
-        m_logger->debug(_FNC_LOG_ "Sent {} bytes to {}", __FUNCTION__, data.size(), get_remote_endpoint());
+        m_logger->debug(_FNC_LOG_ "Wrote {} raw bytes to {}", data_copy.size(), get_remote_endpoint());
     }
     catch (const std::exception& e) {
-        m_logger->error(_FNC_LOG_ "Write error for {}: {}", __FUNCTION__, get_remote_endpoint(), e.what());
+        m_logger->error(_FNC_LOG_ "Write error for {}: {}", get_remote_endpoint(), e.what());
         throw;
     }
-}
-
-asio::awaitable<void> TCPSession::send_message(const std::vector<uint8_t>& data) {
-    if (!m_is_connected) {
-        co_return;
-    }
-    
-    co_await write_message(data);
 }
 
 void TCPSession::close() {
@@ -172,7 +126,7 @@ void TCPSession::close() {
         std::error_code ec;
         m_socket.close(ec);
         if (ec) {
-            m_logger->error(_FNC_LOG_ "Error closing socket for {}: {}", __FUNCTION__, get_remote_endpoint(), ec.message());
+            m_logger->error(_FNC_LOG_ "Error closing socket for {}: {}", get_remote_endpoint(), ec.message());
         }
     }
 }

@@ -41,7 +41,7 @@ public:
     void close() override;  
 
     /* callbacks used by TCPSession class */
-    void on_message_received(const std::vector<uint8_t>& message, std::shared_ptr<TCPSession> session);
+    void on_raw_data_received(const std::vector<uint8_t>& message, std::shared_ptr<TCPSession> session);
     void on_client_connected(std::shared_ptr<TCPSession> session);
     void on_client_disconnected(std::shared_ptr<TCPSession> session);
 
@@ -84,4 +84,5 @@ private:
     void add_session(std::shared_ptr<TCPSession> session);
     void remove_session(std::shared_ptr<TCPSession> session);
     void broadcast_to_all(const std::vector<uint8_t>& data);
+    void broadcast_session_message(const std::vector<uint8_t>& data, std::shared_ptr<TCPSession> session);
 };

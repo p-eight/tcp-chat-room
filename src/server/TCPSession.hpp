@@ -18,7 +18,10 @@ public:
     ~TCPSession();
 
     asio::awaitable<void> start();
-    asio::awaitable<void> send_message(const std::vector<uint8_t>& data);
+    
+    asio::awaitable<void> write_raw_data(const std::vector<uint8_t>& data);
+    asio::awaitable<std::vector<uint8_t>> read_available_data();
+    
     void close();
 
     std::string get_remote_endpoint() const;
@@ -29,9 +32,7 @@ private:
     std::shared_ptr<ILogger> m_logger;
     std::weak_ptr<TCPTransport> m_transport;
     std::atomic<bool> m_is_connected{true};
-
-    asio::awaitable<std::vector<uint8_t>> read_message();
-    asio::awaitable<void> write_message(const std::vector<uint8_t>& data);
-
+    std::array<uint8_t, 8192> m_raw_buffer;
+    std::shared_ptr<TCPSession> m_self_keeper;
     std::shared_ptr<TCPTransport> get_server() const;
 };
