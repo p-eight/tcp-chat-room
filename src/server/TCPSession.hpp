@@ -1,6 +1,8 @@
 #pragma once
 #include "../common/asio/asio.hpp"
 #include "../common/Interfaces/ILogger.hpp"
+#include "../common/Interfaces/ISession.hpp"
+#include "../common/Interfaces/ISessionInfo.hpp"
 #include <memory>
 #include <atomic>
 #include <string>
