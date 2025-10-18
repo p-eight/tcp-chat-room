@@ -1,12 +1,8 @@
+#pragma once
 #include <string>
+#include "SessionType.hpp"
 #include "ISessionInfo.hpp"
 #include "IDataChannel.hpp"
-
-enum class SessionType
-{
-    CLIENT,
-    SERVER
-};
 
 class ISession
 {

@@ -1,5 +1,8 @@
+#pragma once  
 #include <vector>
+#include <memory>  
 #include "ISession.hpp"
+#include "ISessionEventHandler.hpp"  
 
 // Base transport
 class ITransport {
@@ -24,7 +27,7 @@ public:
 // Server transport
 class IServerTransport : public ITransport {
 public:
-    virtual void configure(int port, std::shared_ptr<ILogger> logger) = 0;
+    virtual void configure(int port) = 0;
     virtual size_t get_active_connections() const = 0;
     virtual void broadcast_to_all(const std::vector<uint8_t>& data) = 0;
     virtual void broadcast_except_to(const std::vector<uint8_t>& data, const std::string& client_id) = 0;

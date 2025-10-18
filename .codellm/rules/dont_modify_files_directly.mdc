@@ -1,0 +1,12 @@
+---
+description: 
+globs: *.cpp, *.hpp, *.h, *.c
+alwaysApply: true
+---
+
+# Your rule content
+Avoid modifying files without permission, show the code suggestions on chat instead modifying the file directly
+
+
+
+Only modify the file after asking for permission

@@ -200,7 +200,7 @@ void TCPTransport::remove_session(std::shared_ptr<TCPSession> session)
     if(it != m_sessions.end())
     {
         m_sessions.erase(it);
-    m_logger->info(_FNC_LOG_ "Session removed. Total : {}", m_sessions.size());
+        m_logger->info(_FNC_LOG_ "Session removed. Total : {}", m_sessions.size());
     }
 
 }
@@ -213,9 +213,9 @@ void TCPTransport::on_client_connected(std::shared_ptr<TCPSession> session) {
 
 void TCPTransport::on_client_disconnected(std::shared_ptr<TCPSession> session) {
     std::string endpoint = session->get_remote_endpoint();
+    m_logger->info(_FNC_LOG_ "Client {} disconnected", endpoint);
     remove_session(session);
     
-    m_logger->info(_FNC_LOG_ "Client {} disconnected", endpoint);
 }
 
 void TCPTransport::on_raw_data_received(const std::vector<uint8_t>& message, std::shared_ptr<TCPSession> from_session) {

@@ -30,6 +30,12 @@ public:
         spdlog::set_level(spdlog::level::trace);
     };
 
+    ~spdlogger()
+    {
+        spdlog::critical("[" __FUNCTION__ "] Shutting down!");
+        spdlog::shutdown();
+    }
+
     void log(LogLevel level, const std::string& message) override
     {
         switch (level)
