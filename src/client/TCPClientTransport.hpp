@@ -63,9 +63,9 @@ public:
         if (m_work_guard)
         {
             m_work_guard->reset(); // signals that no more work will be posted
-            m_work_guard.reset();
+            m_work_guard.reset(); 
+            m_logger->info(_FNC_LOG_ "work guard reset");
         }
-
         m_io_context.stop();
         m_io_context.restart();
         m_logger->info(_FNC_LOG_ "Transport stopped (io_context signaled to exit).");

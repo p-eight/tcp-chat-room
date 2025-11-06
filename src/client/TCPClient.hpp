@@ -70,9 +70,9 @@ public:
         // Start the io_context thread
         m_isRunning.store(true);
         m_ioThread = std::thread([this]() {
-            m_logger->info(_FNC_LOG_ "[IO Thread] Starting io_context...");
+            m_logger->info("[TCPClient::IO_Thread] Starting io_context...");
             m_transport->start();
-            m_logger->info(_FNC_LOG_ "[IO Thread] io_context stopped.");
+            m_logger->info("[TCPClient::IO_Thread] io_context stopped.");
             });
 
         // Give the thread a moment to start
