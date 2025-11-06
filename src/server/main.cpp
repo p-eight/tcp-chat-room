@@ -2,7 +2,10 @@
 #include <chrono>
 #include <thread>
 #include "spdlogger.hpp"
-#include "TCPTransport.hpp"
+#include "TCPServerTransport.hpp"
+#include "TCPClientPool.hpp"
+#include "SessionEventHandler.hpp"
+#include "Server.hpp"
 
 int main(int argc, char *argv[])
 {
@@ -12,8 +15,25 @@ int main(int argc, char *argv[])
     logger->info("Logger initialized successfully");
     logger->info("[{}] -> [{}]", argc, argv[0]);
 
-    auto server = TCPTransport::instance();
+    auto tcpTransport = std::make_unique< TCPServerTransport>(logger);
 
+    auto clientPool = std::make_shared<TCPClientPool>(logger);
+    tcpTransport->configure(8080);
+    tcpTransport->set_client_pool(clientPool);
+    if (auto notifier = std::dynamic_pointer_cast<ISessionPoolNotifier>(clientPool)) {
+        tcpTransport->set_pool_notifier(std::move(notifier));
+    }
+    else {
+        logger->error("clientPool does not implement ISessionPoolNotifier");
+    }
+
+
+    auto server = std::make_shared<Server>(std::move(tcpTransport), logger);
+
+    server->run();
+    constexpr auto wait_duration = std::chrono::minutes(10);
+    std::this_thread::sleep_for(wait_duration);
+    /* auto server = TCPTransport::instance();
     try {
         // Configure and start server
         server->configure(8080, logger);
@@ -51,5 +71,5 @@ int main(int argc, char *argv[])
         }
         
         return 1;
-    }
+    } */
 }

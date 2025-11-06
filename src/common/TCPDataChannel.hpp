@@ -89,6 +89,11 @@ public:
             
     }
 
+    asio::any_io_executor get_executor() override 
+    {
+        return m_socket.get_executor();
+    }
+
 private:
     asio::ip::tcp::socket m_socket;
     std::array<uint8_t, 8192> m_recv_buffer;

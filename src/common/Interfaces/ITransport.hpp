@@ -2,7 +2,7 @@
 #include <vector>
 #include <memory>  
 #include "ISession.hpp"
-#include "ISessionEventHandler.hpp"  
+#include "ISessionEventHandler.hpp"
 
 // Base transport
 class ITransport {
